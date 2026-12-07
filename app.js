@@ -349,7 +349,13 @@ function updateEngineBadge() {
 function renderHud() {
   const s = ui.sim;
   if (!s) return;
-  $('#hudMonth').textContent = `${Math.min(s.month, s.maxMonths)}月${s.day}日 · ${s.timeOfDay}`;
+  const dateShort = `${Math.min(s.month, s.maxMonths)}月${s.day}日 · ${s.timeOfDay}`;
+  $('#hudMiniTime').textContent = `${Math.min(s.month, s.maxMonths)}月${s.day}日·${s.timeOfDay}`;
+  $('#hudMiniCash').textContent = `¥${Math.round(s.cash)}`;
+  $('#hudMiniCash').style.color = s.cash < 500 ? '#ff9cbc' : '';
+  $('#hudMiniRent').textContent = `距租${s.daysToRent}天`;
+
+  $('#hudMonth').textContent = dateShort;
   $('#hudCash').textContent = `¥${Math.round(s.cash)}`;
   $('#hudCash').style.color = s.cash < 500 ? '#ff9cbc' : '#eef3ef';
   $('#hudDebt').textContent = `¥${Math.round(s.debt)}`;
@@ -474,6 +480,95 @@ function renderPageView(scrollToTop = false) {
   }
 }
 
+// Extract clickable A/B/C(D) choice buttons cleanly from a Live API reply!
+function extractChoicesFromReply(rawText) {
+  const lines = (rawText || '').split('\n');
+  const choices = [];
+  let firstChoiceIdx = -1;
+  let lastChoiceIdx = -1;
+  const choiceRe = /^\s*(?:[-*•]\s*)?(?:\*\*)?([A-D])(?:\*\*)?\s*[.。、:：)）]\s*(.+)$/;
+  const expected = ['A', 'B', 'C', 'D'];
+
+  // Scan from the last ~18 lines so we only extract the trailing decision block
+  const scanStart = Math.max(0, lines.length - 18);
+  for (let i = scanStart; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const m = line.match(choiceRe);
+    if (m && m[1] === expected[choices.length]) {
+      if (firstChoiceIdx < 0) firstChoiceIdx = i;
+      lastChoiceIdx = i;
+      const cleanLabel = m[2].replace(/^\*\*(.+?)\*\*/, '$1').trim();
+      choices.push({ key: m[1], label: cleanLabel });
+    } else if (choices.length > 0) {
+      // Allow a short trailing prompt hint line like "或者直接输入..." without breaking
+      if (/^(?:或者|也可以|（|\(|【|直接输入|自由)/.test(line)) {
+        lastChoiceIdx = i;
+        break;
+      }
+      // If multi-line continuation of the last choice
+      if (line.length < 120 && !/^#/.test(line)) {
+        choices[choices.length - 1].label += ' ' + line;
+        lastChoiceIdx = i;
+      }
+    }
+  }
+
+  if (choices.length < 2) {
+    return { body: rawText, choices: [] };
+  }
+
+  // Also strip optional section header right above A. (e.g. 【请做出你的回应，或自由接话】 / **本轮抉择**)
+  let cutIdx = firstChoiceIdx;
+  for (let k = firstChoiceIdx - 1; k >= Math.max(0, firstChoiceIdx - 3); k--) {
+    const t = lines[k].trim();
+    if (!t) { cutIdx = k; continue; }
+    if (/^(?:【|\[|\*\*|#+)?\s*(?:请做出|本轮抉择|你的选择|接下来|选项|抉择|回应)/.test(t) && t.length <= 36) {
+      cutIdx = k;
+      continue;
+    }
+    break;
+  }
+
+  const body = lines.slice(0, cutIdx).join('\n').trim();
+  return { body: body || rawText, choices };
+}
+
+function submitLiveAction(text) {
+  const txt = (text || '').trim();
+  if (!txt || ui.busy || !ui.sim || ui.sim.finished) return;
+  addPage(`${ui.sim.month}月${ui.sim.day}日 · 第${ui.pages.length + 1}幕`, ui.sim.month, false);
+  addEntryToLatestPage('你的行动', '', txt, 'user');
+  callLiveLlm(txt, { userVisibleText: txt, restoreInputOnFail: true });
+}
+
+function renderLiveChoicesForPage(page, isLatest) {
+  const box = $('#liveChoices');
+  const live = isLiveApiActive();
+  const lastEntry = page?.entries?.[page.entries.length - 1];
+  const choices = lastEntry?.liveChoices || [];
+
+  if (!live || !isLatest || ui.sim?.finished || ui.busy || !choices.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+
+  box.hidden = false;
+  box.innerHTML = choices.map((ch, idx) => `
+    <button class="choice-btn" type="button" data-live-idx="${idx}">
+      <b>${ch.key}.</b>${ch.label}
+    </button>
+  `).join('');
+  box.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const picked = choices[+btn.dataset.liveIdx];
+      if (!picked) return;
+      submitLiveAction(`${picked.key}. ${picked.label}`);
+    });
+  });
+}
+
 // Single source of truth for Play View buttons — guarantees ZERO duplicate buttons!
 function syncPlayModeUI() {
   const s = ui.sim;
@@ -485,6 +580,7 @@ function syncPlayModeUI() {
 
   if (s.finished) {
     $('#offlineChoices').hidden = true;
+    $('#liveChoices').hidden = true;
     $('#liveInputForm').hidden = true;
     $('#offlineUtilityBar').hidden = true;
     $('#nightSceneOfflineBtn').hidden = true;
@@ -494,6 +590,7 @@ function syncPlayModeUI() {
   if (!isLatest) {
     // Reading an earlier turn page -> read-only
     $('#offlineChoices').hidden = true;
+    $('#liveChoices').hidden = true;
     $('#liveInputForm').hidden = true;
     $('#offlineUtilityBar').hidden = true;
     $('#nightSceneOfflineBtn').hidden = true;
@@ -512,7 +609,9 @@ function syncPlayModeUI() {
     $('#nextMonthApiBtn').disabled = ui.busy;
     $('#earlyEndApiBtn').disabled = ui.busy;
     $('#sendLiveBtn').disabled = ui.busy;
+    renderLiveChoicesForPage(page, isLatest);
   } else {
+    $('#liveChoices').hidden = true;
     $('#liveInputForm').hidden = true;
     $('#offlineChoices').hidden = false;
     $('#offlineUtilityBar').hidden = false;
@@ -737,12 +836,13 @@ async function callLiveLlm(promptText, opts = {}) {
 
     // Parse & strip invisible <!--STATE:{...}--> patch to update HUD every turn!
     const patched = extractAndApplyLiveStatePatch(ui.sim, rawReply);
-    const reply = patched.cleanText || rawReply;
+    const fullCleanReply = patched.cleanText || rawReply;
+    const parsedChoices = extractChoicesFromReply(fullCleanReply);
 
     if (opts.isRescue && ui.chatHistory.length >= 1 && ui.chatHistory[ui.chatHistory.length - 1].role === 'assistant') {
-      ui.chatHistory[ui.chatHistory.length - 1].content = reply;
+      ui.chatHistory[ui.chatHistory.length - 1].content = fullCleanReply;
     } else {
-      ui.chatHistory.push({ role: 'user', content: promptText }, { role: 'assistant', content: reply });
+      ui.chatHistory.push({ role: 'user', content: promptText }, { role: 'assistant', content: fullCleanReply });
     }
 
     page.label = `${ui.sim.month}月${ui.sim.day}日 · ${ui.sim.timeOfDay}`;
@@ -751,7 +851,8 @@ async function callLiveLlm(promptText, opts = {}) {
         ? `${ui.sim.month}月${ui.sim.day}日 · 直白重写`
         : `${ui.sim.month}月${ui.sim.day}日 · ${ui.sim.timeOfDay}`,
       title: '',
-      text: reply,
+      text: parsedChoices.body,
+      liveChoices: parsedChoices.choices,
       kind: opts.isNight ? 'night' : 'result'
     };
     renderHud();
@@ -975,10 +1076,12 @@ function wireEvents() {
   });
 
   $('#goPromptBtn').addEventListener('click', () => showView('prompt'));
-  $('#toggleHiddenBtn').addEventListener('click', () => {
-    const p = $('#hiddenPanel');
-    p.hidden = !p.hidden;
-    $('#toggleHiddenBtn').textContent = p.hidden ? '偷看暗层心电图' : '收起暗层心电图';
+  $('#toggleHudDrawerBtn').addEventListener('click', () => {
+    const drawer = $('#hudDrawer');
+    drawer.hidden = !drawer.hidden;
+    const expanded = !drawer.hidden;
+    $('#toggleHudDrawerBtn').setAttribute('aria-expanded', String(expanded));
+    $('#toggleHudDrawerBtn').textContent = expanded ? '收起屋况 ▴' : '屋况与心电图 ▾';
   });
 
   // Page turning controls
@@ -1041,9 +1144,7 @@ function wireEvents() {
     const txt = $('#liveUserInput').value.trim();
     if (!txt || ui.busy) return;
     $('#liveUserInput').value = '';
-    addPage(`${ui.sim.month}月${ui.sim.day}日 · 第${ui.pages.length + 1}幕`, ui.sim.month, false);
-    addEntryToLatestPage('你的行动', '', txt, 'user');
-    callLiveLlm(txt, { userVisibleText: txt, restoreInputOnFail: true });
+    submitLiveAction(txt);
   });
 
   // Daily cycle advance button in Live API Mode

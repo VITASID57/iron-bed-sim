@@ -201,48 +201,56 @@
 
     <!-- ==================== PAGE 2: IMMERSIVE PLAY THEATER ==================== -->
     <section class="page theater-page" id="viewPlay" hidden>
-      <!-- Sticky compact live HUD dock — stays visible while reading every turn -->
+      <!-- Ultra-slim sticky HUD bar + collapsible full drawer (saves 80% mobile viewport!) -->
       <div class="hud-dock" id="hudDock">
-        <div class="hud-strip">
-          <div class="hud-cell">
-            <span>日期 · 时段</span>
-            <b id="hudMonth">第 1 月 · 第 1 天 · 傍晚</b>
+        <div class="hud-mini-bar">
+          <div class="hud-mini-stats">
+            <span class="mini-pill" id="hudMiniTime">1月1日·傍晚</span>
+            <span class="mini-pill cash" id="hudMiniCash">¥0</span>
+            <span class="mini-pill" id="hudMiniRent">距租29天</span>
+            <span class="mini-pill delta" id="hudDeltaBadge" hidden></span>
           </div>
-          <div class="hud-cell">
-            <span>兜里现金</span>
-            <b id="hudCash">¥0</b>
-          </div>
-          <div class="hud-cell">
-            <span>合计负债</span>
-            <b id="hudDebt">¥0</b>
-          </div>
-          <div class="hud-cell">
-            <span>距交租</span>
-            <b id="hudRent">29 天 · ¥950</b>
-          </div>
+          <button class="mini-btn hud-toggle-btn" id="toggleHudDrawerBtn" type="button" aria-expanded="false">屋况与心电图 ▾</button>
         </div>
 
-        <div class="room-bar">
-          <div class="room-tags">
-            <span class="tag" id="hudWeather">🌡️ 闷热 35°C</span>
-            <span class="tag" id="hudFridge">🧊 冰箱：—</span>
-            <span class="tag delta-tag" id="hudDeltaBadge" hidden></span>
+        <div class="hud-drawer" id="hudDrawer" hidden>
+          <div class="hud-strip">
+            <div class="hud-cell">
+              <span>日期 · 时段</span>
+              <b id="hudMonth">1月1日 · 傍晚</b>
+            </div>
+            <div class="hud-cell">
+              <span>兜里现金</span>
+              <b id="hudCash">¥0</b>
+            </div>
+            <div class="hud-cell">
+              <span>合计负债</span>
+              <b id="hudDebt">¥0</b>
+            </div>
+            <div class="hud-cell">
+              <span>距交租</span>
+              <b id="hudRent">29 天 · ¥950</b>
+            </div>
           </div>
-          <div class="room-controls">
+
+          <div class="room-bar">
+            <div class="room-tags">
+              <span class="tag" id="hudWeather">🌡️ 闷热 35°C</span>
+              <span class="tag" id="hudFridge">🧊 冰箱：—</span>
+            </div>
             <span class="mode-badge" id="engineModeBadge">内置小说引擎</span>
-            <button class="mini-btn" id="toggleHiddenBtn" type="button">偷看暗层心电图</button>
+          </div>
+
+          <div class="bill-strip" id="billStrip" hidden></div>
+
+          <div class="hidden-panel">
+            <div class="drawer-subhead">暗层心电图</div>
+            <div class="stat-bars" id="hiddenBars"></div>
           </div>
         </div>
       </div>
 
       <div class="phone-ping" id="phonePing" hidden></div>
-
-      <div class="hidden-panel" id="hiddenPanel" hidden>
-        <p class="micro-note">后台真实心理与命运轴（常规玩法里故意藏在幕后，偷看一眼就知道你们正滑向哪条结局线）：</p>
-        <div class="stat-bars" id="hiddenBars"></div>
-      </div>
-
-      <div class="bill-strip" id="billStrip" hidden></div>
 
       <div class="story-stage">
         <div class="page-nav" id="pageNav">
@@ -263,6 +271,9 @@
 
         <!-- Offline choice panel -->
         <div class="choice-area" id="offlineChoices" hidden></div>
+
+        <!-- Live API clickable A/B/C options (auto-parsed from model reply!) -->
+        <div class="choice-area live-choices" id="liveChoices" hidden></div>
 
         <!-- Live API panel (ONLY visible in Live API mode on latest page) -->
         <form class="live-input" id="liveInputForm" hidden>

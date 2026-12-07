@@ -211,6 +211,7 @@ function handleRequest(req) {
       if (name === 'rental_new_game') {
         const slot = args.slot || 'default';
         const state = createInitialState(args);
+        state.phonePing = ''; // Let the AI companion trigger unexpected phone messages naturally
         const firstEvent = drawNextEvent(state);
         writeSave(slot, state);
         const payload = {
@@ -228,7 +229,7 @@ function handleRequest(req) {
             setup: firstEvent.setup(state),
             suggested_choices: firstEvent.choices.map(c => (typeof c.label === 'function' ? c.label(state) : c.label))
           },
-          writing_craft_protocol: buildSystemCraftPrompt(state, 'live')
+          writing_craft_protocol: buildSystemCraftPrompt(state, 'mcp')
         };
         return send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] } });
       }

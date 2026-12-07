@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>出租屋文学模拟器 · 1.2米铁架床</title>
+  <meta name="description" content="你们很年轻，你们很穷。房租下周到期，但今晚还很长。互动叙事模拟 × 自填API × 官端DM主控Prompt × 实时互动MCP。" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <button class="brand" id="brandHomeBtn" type="button" title="回到开局捏人">
+        <span class="brand-dot" aria-hidden="true">●</span>
+        <b>1.2M IRON BED</b>
+        <em>出租屋文学模拟器</em>
+      </button>
+      <nav class="top-nav">
+        <button class="nav-pill" id="backToSetupBtn" type="button" hidden>← 返回捏人</button>
+        <button class="nav-pill" id="openMcpBtn" type="button">📦 仓库 &amp; MCP</button>
+        <button class="nav-pill accent" id="openApiBtn" type="button">⚡ 自填 API</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ==================== PAGE 1: SETUP LOBBY ==================== -->
+    <section class="page" id="viewSetup">
+      <div class="hero">
+        <p class="eyebrow">RENTAL-ROOM LITERATURE SIMULATOR · V1.4</p>
+        <h1>你们很年轻，你们很穷。<br />房租下周到期，<em>但今晚还很长。</em></h1>
+        <p class="hero-lead">贫穷不是背景板——它决定屋里的温度、隔断墙有多薄，<br />决定你们为什么为了 38 块钱红眼，又为什么在熄灯后死死抱紧那具滚烫的身体。</p>
+      </div>
+
+      <div class="setup-stack">
+        <!-- 01: Characters FIRST -->
+        <article class="card">
+          <div class="card-head">
+            <span class="step-num">01</span>
+            <div>
+              <h2>住进来的两个人</h2>
+              <p>先定下你们是谁——各自的性别、职业、学历、负债与执念，决定了三观怎么碰撞，也决定了最后谁先走、谁留下。</p>
+            </div>
+          </div>
+
+          <div class="char-columns">
+            <div class="char-box" data-char="A">
+              <div class="char-title-row">
+                <span class="char-badge">角色 A</span>
+                <div class="gender-pills" id="charAGender"></div>
+              </div>
+              <label class="field">
+                <span>称呼 <small>可留空</small></span>
+                <input type="text" id="charAName" placeholder="默认：阿晚" maxlength="12" />
+              </label>
+              <label class="field">
+                <span>谋生职业</span>
+                <select id="charAJob"></select>
+              </label>
+              <label class="field">
+                <span>学历底色 <small>影响收入与三观</small></span>
+                <select id="charAEdu"></select>
+              </label>
+              <label class="field">
+                <span>个人负债</span>
+                <select id="charADebt"></select>
+              </label>
+              <div class="trait-group">
+                <div class="trait-block">
+                  <span>长相筹码</span>
+                  <div class="seg" id="charALooks"></div>
+                </div>
+                <div class="trait-block">
+                  <span>野心狠劲</span>
+                  <div class="seg" id="charAAmbition"></div>
+                </div>
+                <div class="trait-block">
+                  <span>恋爱脑</span>
+                  <div class="seg" id="charARomance"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="char-box" data-char="B">
+              <div class="char-title-row">
+                <span class="char-badge b">角色 B</span>
+                <div class="gender-pills" id="charBGender"></div>
+              </div>
+              <label class="field">
+                <span>称呼 <small>可留空</small></span>
+                <input type="text" id="charBName" placeholder="默认：阿野" maxlength="12" />
+              </label>
+              <label class="field">
+                <span>谋生职业</span>
+                <select id="charBJob"></select>
+              </label>
+              <label class="field">
+                <span>学历底色 <small>影响收入与三观</small></span>
+                <select id="charBEdu"></select>
+              </label>
+              <label class="field">
+                <span>个人负债</span>
+                <select id="charBDebt"></select>
+              </label>
+              <div class="trait-group">
+                <div class="trait-block">
+                  <span>长相筹码</span>
+                  <div class="seg" id="charBLooks"></div>
+                </div>
+                <div class="trait-block">
+                  <span>野心狠劲</span>
+                  <div class="seg" id="charBAmbition"></div>
+                </div>
+                <div class="trait-block">
+                  <span>恋爱脑</span>
+                  <div class="seg" id="charBRomance"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chem-box" id="chemistryPreview"></div>
+        </article>
+
+        <!-- 02: Housing & Relationship SECOND -->
+        <article class="card">
+          <div class="card-head">
+            <span class="step-num">02</span>
+            <div>
+              <h2>住在哪里，现在是什么关系</h2>
+              <p>住所决定月租、隔音和每天睁眼看见的天花板；关系决定搬进来那一刻，彼此眼里还剩多少火。</p>
+            </div>
+          </div>
+          <div class="grid two">
+            <label class="field">
+              <span>住在哪儿</span>
+              <select id="housingSelect"></select>
+            </label>
+            <label class="field">
+              <span>你们现在是什么关系</span>
+              <select id="relationSelect"></select>
+            </label>
+          </div>
+          <p class="quote-note" id="housingNote"></p>
+          <div class="budget-preview" id="budgetPreview"></div>
+        </article>
+
+        <!-- 03: Literary Style, Moral, Heat & Role THIRD -->
+        <article class="card">
+          <div class="card-head">
+            <span class="step-num">03</span>
+            <div>
+              <h2>叙事美学、道德暗面与亲密尺度</h2>
+              <p>选一套叙事质感、道德边界与你的代入视角，同步作用于网页离线引擎、自填 API 与官端 Prompt。</p>
+            </div>
+          </div>
+
+          <div class="field-stack">
+            <div class="field">
+              <span>叙事美学滤镜</span>
+              <div class="opt-grid two" id="styleGroup"></div>
+            </div>
+
+            <div class="field">
+              <span>基础道德尺度</span>
+              <div class="opt-grid three" id="moralLevelGroup"></div>
+            </div>
+
+            <div class="field">
+              <span>高阶可选剧情线 <small>按口味自由勾选</small></span>
+              <div class="opt-grid two" id="moralFlagsGroup"></div>
+            </div>
+
+            <div class="grid two">
+              <div class="field">
+                <span>亲密描写热度</span>
+                <div class="seg-wide" id="heatGroup"></div>
+              </div>
+              <div class="field">
+                <span>你的代入视角</span>
+                <div class="seg-wide" id="roleGroup"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Launch Bar: Choose Play Mode -->
+        <div class="launch-card">
+          <div class="launch-copy">
+            <b>选一种方式推开这扇铁门</b>
+            <span>点下方任意入口，直接切入整页沉浸界面。</span>
+          </div>
+          <div class="launch-bar">
+            <button class="btn primary big-btn" id="startOfflineBtn" type="button">🏚️ 网页模拟器直接开玩 →</button>
+            <button class="btn accent-outline big-btn" id="startApiBtn" type="button">⚡ 用自填 API 实跑</button>
+            <button class="btn ghost big-btn" id="goPromptBtn" type="button">📋 生成官端 DM Prompt</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: IMMERSIVE PLAY THEATER ==================== -->
+    <section class="page theater-page" id="viewPlay" hidden>
+      <!-- Sticky compact live HUD dock — stays visible while reading every turn -->
+      <div class="hud-dock" id="hudDock">
+        <div class="hud-strip">
+          <div class="hud-cell">
+            <span>日期 · 时段</span>
+            <b id="hudMonth">第 1 月 · 第 1 天 · 傍晚</b>
+          </div>
+          <div class="hud-cell">
+            <span>兜里现金</span>
+            <b id="hudCash">¥0</b>
+          </div>
+          <div class="hud-cell">
+            <span>合计负债</span>
+            <b id="hudDebt">¥0</b>
+          </div>
+          <div class="hud-cell">
+            <span>距交租</span>
+            <b id="hudRent">29 天 · ¥950</b>
+          </div>
+        </div>
+
+        <div class="room-bar">
+          <div class="room-tags">
+            <span class="tag" id="hudWeather">🌡️ 闷热 35°C</span>
+            <span class="tag" id="hudFridge">🧊 冰箱：—</span>
+            <span class="tag delta-tag" id="hudDeltaBadge" hidden></span>
+          </div>
+          <div class="room-controls">
+            <span class="mode-badge" id="engineModeBadge">内置小说引擎</span>
+            <button class="mini-btn" id="toggleHiddenBtn" type="button">偷看暗层心电图</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone-ping" id="phonePing" hidden></div>
+
+      <div class="hidden-panel" id="hiddenPanel" hidden>
+        <p class="micro-note">后台真实心理与命运轴（常规玩法里故意藏在幕后，偷看一眼就知道你们正滑向哪条结局线）：</p>
+        <div class="stat-bars" id="hiddenBars"></div>
+      </div>
+
+      <div class="bill-strip" id="billStrip" hidden></div>
+
+      <div class="story-stage">
+        <div class="page-nav" id="pageNav">
+          <button class="mini-btn" id="prevPageBtn" type="button">‹ 上一页</button>
+          <div class="page-indicator">
+            <select id="pageJumpSelect" aria-label="切换月份页"></select>
+            <span id="pageCountLabel">1 / 1</span>
+          </div>
+          <button class="mini-btn" id="nextPageBtn" type="button">下一页 ›</button>
+        </div>
+
+        <div class="history-banner" id="historyBanner" hidden>
+          <span>正在回看历史章节（只读）</span>
+          <button class="mini-btn" id="jumpLatestBtn" type="button">回到最新一页 →</button>
+        </div>
+
+        <div class="story-log" id="storyLog"></div>
+
+        <!-- Offline choice panel -->
+        <div class="choice-area" id="offlineChoices" hidden></div>
+
+        <!-- Live API panel (ONLY visible in Live API mode on latest page) -->
+        <form class="live-input" id="liveInputForm" hidden>
+          <textarea id="liveUserInput" rows="3" placeholder="输入你想说的话、动作或直接回复 A / B / C，让大模型按选定美学续演…"></textarea>
+          <div class="live-primary-row">
+            <div class="live-action-left">
+              <button class="btn ghost compact-btn" id="nightSceneApiBtn" type="button">🌙 熄灯</button>
+              <button class="btn ghost compact-btn rescue-btn" id="rescueDirectBtn" type="button" title="如果上一轮太含蓄或人称跑偏，一键拉回直白与死锁人称重写">🔥 直白重来</button>
+              <button class="btn ghost compact-btn" id="regenLiveBtn" type="button">🔄 重写</button>
+            </div>
+            <button class="btn primary compact-btn send-btn" id="sendLiveBtn" type="submit">发送续演 →</button>
+          </div>
+          <div class="live-secondary-row">
+            <button class="text-action" id="nextDayApiBtn" type="button">☀ 推进到明天</button>
+            <span class="sep-dot" aria-hidden="true">·</span>
+            <button class="text-action" id="nextMonthApiBtn" type="button">📅 月底结账</button>
+            <span class="sep-dot" aria-hidden="true">·</span>
+            <button class="text-action danger-text" id="earlyEndApiBtn" type="button">🚪 提前退租 · 写终章</button>
+          </div>
+        </form>
+
+        <!-- Offline Utility Bar (ONLY visible in Offline mode, deduplicated — topbar already has ← 返回捏人) -->
+        <div class="play-utility" id="offlineUtilityBar" hidden>
+          <button class="btn ghost compact-btn night-btn" id="nightSceneOfflineBtn" type="button" hidden>🌙 熄灯 · 今晚回 1.2 米床</button>
+          <button class="btn ghost compact-btn" id="earlyEndBtn" type="button">🚪 提前退租 · 查看结局</button>
+        </div>
+      </div>
+
+      <!-- Ending Move-out Receipt -->
+      <article class="ending-receipt" id="endingReceipt" hidden>
+        <div class="receipt-top">
+          <span>MOVE-OUT LEDGER · 退租清算单</span>
+          <span id="endDate">2027 年 8 月</span>
+        </div>
+        <h2 id="endTitle">《终于有一间自己的厨房》</h2>
+        <p class="end-sub" id="endSubtitle"></p>
+        <p class="end-epilogue" id="endEpilogue"></p>
+        <div class="end-stats" id="endStats"></div>
+        <div class="ending-actions">
+          <button class="btn primary" id="exportPngBtn" type="button">保存退租清算单 PNG</button>
+          <button class="btn ghost" id="regenEndingBtn" type="button" hidden>🔄 让大模型重写终章</button>
+          <button class="btn ghost" id="playAgainBtn" type="button">再搬进一间新屋</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== PAGE 3: OFFICIAL DM PROMPT ==================== -->
+    <section class="page theater-page" id="viewPrompt" hidden>
+      <div class="prompt-head">
+        <div>
+          <p class="eyebrow">OFFICIAL CLIENT DM MASTER PROMPT</p>
+          <h2>官端一键主控 Prompt</h2>
+          <p class="micro-note">已经把你刚捏好的双人性别/学历/负债、住所、美学滤镜、第一人称视角铁律与直球防缩词工艺全部揉在一起，复制贴给官端小机子就能开跑。</p>
+        </div>
+        <div class="prompt-head-actions">
+          <button class="btn primary" id="copyDmPromptBtn" type="button">📋 一键复制发给官端小机子</button>
+          <button class="btn ghost" id="promptBackBtn" type="button">← 返回修改捏人</button>
+        </div>
+      </div>
+
+      <article class="card">
+        <pre class="prompt-box" id="dmPromptPreview"></pre>
+      </article>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL 1: REPO & MCP GUIDE ==================== -->
+  <div class="modal-backdrop" id="mcpModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>📦 独立仓库指路 &amp; 小机子实时 MCP 接入</h3>
+        <button class="mini-btn" id="closeMcpBtn" type="button">关闭</button>
+      </div>
+      <div class="modal-section">
+        <p class="micro-note">本工具采用「网页离线 / 自填 API / 官端 Prompt / 零依赖 7 工具 MCP」四合一架构。接入你自己的 AI 聊天前端、Claude Desktop、Codex 或 Antigravity 后，你熟悉的小机子就能实时开档、记账、偷看隐藏心理轴并陪你演到退租终章。</p>
+        <div class="repo-links">
+          <a class="repo-pill repo-link" href="https://github.com/VITASID57/iron-bed-sim" target="_blank" rel="noopener">
+            <span>GitHub 独立开源仓库</span>
+            <b>VITASID57/iron-bed-sim（零外部依赖 · Node.js ESM）↗</b>
+          </a>
+          <div class="repo-pill">
+            <span>可用 MCP 工具（7 个）</span>
+            <b>开档 / 查项 / 读状态 / 按天按月推进 / 深夜回屋 / 记记忆 / 判结局</b>
+          </div>
+        </div>
+      </div>
+      <div class="modal-section">
+        <span class="field-label">MCP 配置 JSON（把路径替换成你本机的仓库目录）</span>
+        <pre class="code-box" id="mcpConfigPreview"></pre>
+      </div>
+      <div class="modal-actions">
+        <button class="btn primary compact-btn" id="copyMcpBtn" type="button">📋 复制 MCP 配置 JSON</button>
+        <button class="btn ghost compact-btn" id="closeMcpBtn2" type="button">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: API SETTINGS ==================== -->
+  <div class="modal-backdrop" id="apiModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚡ 自填兼容 OpenAI API（本地直连）</h3>
+        <button class="mini-btn" id="closeApiBtn" type="button">关闭</button>
+      </div>
+      <p class="micro-note">Key 只保存在你当前浏览器 <code>localStorage</code>，请求从浏览器直发你的接口，不经过任何第三方中转服务器。</p>
+
+      <div class="smart-paste-box">
+        <label class="field">
+          <span>✨ 一键识别框 <small>直接把中转站/发卡页复制出来的一整段粘进来，自动抠出网址与 Key</small></span>
+          <textarea id="smartPasteInput" rows="2" placeholder="例：接口地址 https://api.xxx.com/v1  密钥 sk-xxxx...  模型 deepseek-chat"></textarea>
+        </label>
+        <div class="smart-paste-row">
+          <button class="btn ghost compact-btn" id="smartParseBtn" type="button">⚡ 一键识别填入</button>
+          <span class="parse-status" id="parseStatus"></span>
+        </div>
+      </div>
+
+      <form class="api-form" id="apiForm">
+        <label class="field">
+          <span>API Base URL</span>
+          <input type="url" id="apiBase" placeholder="https://api.deepseek.com/v1" />
+        </label>
+        <label class="field">
+          <span>API Key</span>
+          <input type="password" id="apiKey" placeholder="sk-..." />
+        </label>
+
+        <div class="field">
+          <div class="field-top-row">
+            <span>选择模型 <small>先填网址和 Key，点右侧拉取列表</small></span>
+            <button class="mini-btn fetch-btn" id="fetchModelsBtn" type="button">🔄 拉取可用模型</button>
+          </div>
+          <div class="model-fetch-block">
+            <select id="apiModelSelect">
+              <option value="">请先点击「拉取可用模型」或在下方手动填</option>
+            </select>
+            <input type="text" id="apiModelCustom" placeholder="或直接手填模型 ID（如 deepseek-chat / claude-sonnet-4-5）" />
+          </div>
+          <span class="parse-status" id="fetchModelsStatus"></span>
+        </div>
+
+        <label class="toggle-inline">
+          <input type="checkbox" id="apiEnableToggle" />
+          <span>开启大模型实时实跑（勾选后跳过预设序幕，全程由大模型按第一人称与美学滤镜亲笔演戏和写退租终章）</span>
+        </label>
+        <div class="modal-actions">
+          <button class="btn primary" type="submit">保存设置</button>
+          <button class="btn ghost" id="clearApiBtn" type="button">清空本地 Key</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="shell footer">
+    <p>出租屋文学模拟器 · 1.2米铁架床 · 离线网页 / 自填 API / 官端 Prompt / 实时互动 MCP 四合一</p>
+    <p>所有存档与 API 配置均只保存在本机浏览器或本地目录。</p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

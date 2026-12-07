@@ -1,0 +1,13 @@
+{
+  "name": "iron-bed-sim",
+  "version": "1.4.0",
+  "type": "module",
+  "description": "1.2米铁架床 · 出租屋文学模拟器 — 离线网页 / 自填 API / 官端 DM Prompt / 实时互动 MCP 四合一引擎",
+  "bin": {
+    "iron-bed-sim-mcp": "./mcp-server.js"
+  },
+  "scripts": {
+    "mcp": "node ./mcp-server.js"
+  },
+  "license": "MIT"
+}

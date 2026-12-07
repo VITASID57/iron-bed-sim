@@ -21,11 +21,15 @@
 [hidden] { display: none !important; }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100dvh;
+  overscroll-behavior-y: contain;
   background:
     radial-gradient(circle at 84% 6%, #ef6d9820, transparent 24rem),
     radial-gradient(circle at 14% 12%, #3ec5a41c, transparent 28rem),
@@ -161,6 +165,24 @@ code {
   font-size: 15.5px;
   line-height: 1.78;
 }
+
+/* ==================== RESUME BANNER ==================== */
+.resume-banner {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px solid #5ed6b459;
+  background: linear-gradient(125deg, #132823e6, #14191be6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.resume-copy { display: grid; gap: 3px; }
+.resume-copy b { font-size: 14.5px; color: #e8fff6; }
+.resume-copy span { font-size: 12.5px; color: var(--muted); }
+.resume-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ==================== SETUP CARDS ==================== */
 .setup-stack {

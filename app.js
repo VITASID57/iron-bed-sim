@@ -8,6 +8,7 @@ import {
   createInitialState, applyEffect, advanceDays, advanceMonth,
   drawNextEvent, drawNightScene, extractAndApplyLiveStatePatch
 } from './engine/sim-core.js';
+import { EVENTS } from './engine/events.js';
 import { resolveEnding } from './engine/endings.js';
 import {
   buildSystemCraftPrompt, buildTurnContextPrompt, buildRescueDirectPrompt, buildEndingPrompt
@@ -16,11 +17,13 @@ import {
 const $ = sel => document.querySelector(sel);
 const $$ = sel => [...document.querySelectorAll(sel)];
 const API_STORE_KEY = 'rental_sim_api_cfg_v2';
+const SAVE_STORE_KEY = 'iron_bed_autosave_v1';
 
 const ui = {
   sim: null,
   currentEvent: null,
   awaitingNextMonth: false,
+  activeView: 'setup',
   pages: [],
   currentPageIdx: 0,
   chatHistory: [],
@@ -29,6 +32,59 @@ const ui = {
   api: loadApiCfg(),
   fetchedModels: []
 };
+
+function persistSession() {
+  if (!ui.sim || !ui.pages.length) return;
+  try {
+    const cleanPages = ui.pages.map(p => ({
+      ...p,
+      entries: (p.entries || []).filter(e => !e.isLoading)
+    }));
+    const payload = {
+      v: 1,
+      savedAt: Date.now(),
+      activeView: ui.activeView,
+      sim: ui.sim,
+      pages: cleanPages,
+      currentPageIdx: ui.currentPageIdx,
+      chatHistory: ui.chatHistory.slice(-30),
+      lastLiveTurn: ui.lastLiveTurn,
+      currentEventId: ui.currentEvent?.id || null,
+      awaitingNextMonth: ui.awaitingNextMonth
+    };
+    localStorage.setItem(SAVE_STORE_KEY, JSON.stringify(payload));
+    refreshResumeBanner();
+  } catch {
+    // Ignore storage quota errors silently
+  }
+}
+
+function clearSavedSession() {
+  localStorage.removeItem(SAVE_STORE_KEY);
+  ui.sim = null;
+  ui.pages = [];
+  ui.chatHistory = [];
+  ui.lastLiveTurn = null;
+  ui.currentEvent = null;
+  refreshResumeBanner();
+}
+
+function refreshResumeBanner() {
+  const banner = $('#resumeBanner');
+  if (!banner) return;
+  try {
+    const raw = localStorage.getItem(SAVE_STORE_KEY);
+    if (!raw) { banner.hidden = true; return; }
+    const data = JSON.parse(raw);
+    if (!data?.sim || !data?.pages?.length) { banner.hidden = true; return; }
+    const s = data.sim;
+    const status = s.finished ? `已退租《${s.ending?.title || '终章'}》` : `${s.month}月${s.day}日 · ${s.timeOfDay}`;
+    $('#resumeSummary').textContent = `${s.charA.name} × ${s.charB.name} ｜ ${status} ｜ 现金 ¥${Math.round(s.cash)} ｜ 共 ${data.pages.length} 幕`;
+    banner.hidden = false;
+  } catch {
+    banner.hidden = true;
+  }
+}
 
 function loadApiCfg() {
   try {
@@ -206,11 +262,15 @@ function refreshSetupPreviews() {
 
 // ==================== FULL-PAGE VIEW NAVIGATION ====================
 function showView(viewId) {
+  ui.activeView = viewId;
   $('#viewSetup').hidden = viewId !== 'setup';
   $('#viewPlay').hidden = viewId !== 'play';
   $('#viewPrompt').hidden = viewId !== 'prompt';
   $('#backToSetupBtn').hidden = viewId === 'setup';
 
+  if (viewId === 'setup') {
+    refreshResumeBanner();
+  }
   if (viewId === 'play' && !ui.sim) {
     startGame();
     return;
@@ -218,6 +278,7 @@ function showView(viewId) {
   if (viewId === 'prompt') {
     renderPromptView();
   }
+  if (ui.sim) persistSession();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
@@ -472,6 +533,7 @@ function renderPageView(scrollToTop = false) {
   }
 
   syncPlayModeUI();
+  persistSession();
 
   if (scrollToTop) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -623,14 +685,58 @@ function syncPlayModeUI() {
 
 function resolveChoiceLabel(ch, s) {
   return typeof ch.label === 'function' ? ch.label(s) : ch.label;
+  renderOfflineActionButtons();
 }
 
-function showOfflineEvent(ev) {
-  ui.currentEvent = ev;
-  ui.awaitingNextMonth = false;
+function renderOfflineActionButtons() {
   const s = ui.sim;
-  addEntryToLatestPage(`第 ${s.month} 月 · 第 ${s.day} 天 · ${s.timeOfDay}`, ev.title, ev.setup(s));
+  if (!s || isLiveApiActive() || s.finished) return;
+  const page = ui.pages[ui.currentPageIdx];
   const box = $('#offlineChoices');
+
+  if (page?.isPrologue) {
+    box.innerHTML = `<button class="btn primary big-btn" id="enterMonth1Btn" type="button">推开铁门，开始第 1 天 →</button>`;
+    $('#enterMonth1Btn').addEventListener('click', () => {
+      addPage(`1月1日 · ${s.timeOfDay}`, 1, false);
+      showOfflineEvent(ui.currentEvent || drawNextEvent(s));
+    });
+    return;
+  }
+
+  if (ui.awaitingNextMonth) {
+    const shouldEndMonth = s.day >= 20;
+    const nextLabel = shouldEndMonth
+      ? (s.month >= s.maxMonths ? '走到终点 · 查看退租清算单 →' : `月底结算账单 · 进入第 ${s.month + 1} 个月 →`)
+      : `翻到几天后 · 继续第 ${s.month} 个月 →`;
+
+    box.innerHTML = `<button class="btn primary big-btn" id="flipNextTurnBtn" type="button">${nextLabel}</button>`;
+    $('#flipNextTurnBtn').addEventListener('click', () => {
+      if (shouldEndMonth) {
+        const next = advanceMonth(s);
+        renderHud();
+        if (next.finished) {
+          finishGameNow();
+        } else {
+          addPage(`${s.month}月${s.day}日 · ${s.timeOfDay}`, s.month, false);
+          showOfflineEvent(next.event);
+        }
+      } else {
+        const step = 9 + Math.floor(Math.random() * 4);
+        const next = advanceDays(s, step, { chargeDailySpend: false });
+        renderHud();
+        if (next.finished) {
+          finishGameNow();
+        } else {
+          addPage(`${s.month}月${s.day}日 · ${s.timeOfDay}`, s.month, false);
+          showOfflineEvent(next.event);
+        }
+      }
+    });
+    return;
+  }
+
+  const ev = ui.currentEvent;
+  if (!ev) return;
   box.innerHTML = ev.choices.map((ch, idx) => `
     <button class="choice-btn" type="button" data-choice="${idx}">
       <b>${['A', 'B', 'C'][idx]}.</b>${resolveChoiceLabel(ch, s)}
@@ -639,7 +745,16 @@ function showOfflineEvent(ev) {
   box.querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => handleOfflineChoice(+btn.dataset.choice));
   });
+}
+
+function showOfflineEvent(ev) {
+  ui.currentEvent = ev;
+  ui.awaitingNextMonth = false;
+  const s = ui.sim;
+  addEntryToLatestPage(`第 ${s.month} 月 · 第 ${s.day} 天 · ${s.timeOfDay}`, ev.title, ev.setup(s));
+  renderOfflineActionButtons();
   syncPlayModeUI();
+  persistSession();
 }
 
 function handleOfflineChoice(choiceIdx) {
@@ -650,43 +765,15 @@ function handleOfflineChoice(choiceIdx) {
   const labelText = resolveChoiceLabel(ch, s);
   applyEffect(s, ch.fx, `${ev.title}→${labelText.slice(0, 14)}`);
   s.timeOfDay = '深夜';
+  ui.awaitingNextMonth = true;
   renderHud();
 
   // One-turn-per-page: immediately turn to a clean new Aftermath Page!
   addPage(`${s.month}月${s.day}日 · 余波`, s.month, false);
   addEntryToLatestPage('你的选择', '', labelText, 'user');
   addEntryToLatestPage(`今夜余波 · ${s.month}月${s.day}日`, '', ch.result(s), 'result');
-
-  ui.awaitingNextMonth = true;
-  const box = $('#offlineChoices');
-  const shouldEndMonth = s.day >= 20;
-  const nextLabel = shouldEndMonth
-    ? (s.month >= s.maxMonths ? '走到终点 · 查看退租清算单 →' : `月底结算账单 · 进入第 ${s.month + 1} 个月 →`)
-    : `翻到几天后 · 继续第 ${s.month} 个月 →`;
-
-  box.innerHTML = `<button class="btn primary big-btn" id="flipNextTurnBtn" type="button">${nextLabel}</button>`;
-  $('#flipNextTurnBtn').addEventListener('click', () => {
-    if (shouldEndMonth) {
-      const next = advanceMonth(s);
-      renderHud();
-      if (next.finished) {
-        finishGameNow();
-      } else {
-        addPage(`${s.month}月${s.day}日 · ${s.timeOfDay}`, s.month, false);
-        showOfflineEvent(next.event);
-      }
-    } else {
-      const step = 9 + Math.floor(Math.random() * 4);
-      const next = advanceDays(s, step, { chargeDailySpend: false });
-      renderHud();
-      if (next.finished) {
-        finishGameNow();
-      } else {
-        addPage(`${s.month}月${s.day}日 · ${s.timeOfDay}`, s.month, false);
-        showOfflineEvent(next.event);
-      }
-    }
-  });
+  renderOfflineActionButtons();
+  persistSession();
 }
 
 function renderEndingCard(ending, showAiRegen = false) {
@@ -710,6 +797,7 @@ function renderEndingCard(ending, showAiRegen = false) {
     ['尚存希望', `${l.hope} / 100`]
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   $('#endingReceipt').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  persistSession();
 }
 
 function parseAiEndingReply(text, baseEnding) {
@@ -809,7 +897,8 @@ async function callLiveLlm(promptText, opts = {}) {
     tag: `MONTH ${ui.sim.month} · LIVE DM`,
     title: '',
     text: opts.isRescue ? '正在按第一人称与直球尺度重新落笔…' : '正在续写这一幕…',
-    kind: 'result'
+    kind: 'result',
+    isLoading: true
   });
   renderPageView(false);
 
@@ -936,13 +1025,9 @@ function startGame() {
     // Offline mode: Prologue page -> click button -> flips cleanly to Page "第 1 月 · 第 1 天"
     addPage('序幕 · 入住', 0, true);
     addEntryToLatestPage(`PROLOGUE · ${ui.sim.literaryStyle.name}`, `入住序幕 · ${ui.sim.housing.name}`, ui.sim.prologue, 'prologue');
-    const box = $('#offlineChoices');
-    box.innerHTML = `<button class="btn primary big-btn" id="enterMonth1Btn" type="button">推开铁门，开始第 1 天 →</button>`;
-    $('#enterMonth1Btn').addEventListener('click', () => {
-      addPage(`1月1日 · ${ui.sim.timeOfDay}`, 1, false);
-      showOfflineEvent(ev);
-    });
+    renderOfflineActionButtons();
     syncPlayModeUI();
+    persistSession();
   }
 }
 
@@ -1269,6 +1354,60 @@ function wireEvents() {
   });
 }
 
+function restoreSessionOnLoad(autoEnter = true) {
+  try {
+    const raw = localStorage.getItem(SAVE_STORE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!data?.sim || !Array.isArray(data.pages) || !data.pages.length) return false;
+
+    ui.sim = data.sim;
+    ui.pages = data.pages;
+    ui.currentPageIdx = Math.max(0, Math.min(data.currentPageIdx ?? data.pages.length - 1, data.pages.length - 1));
+    ui.chatHistory = Array.isArray(data.chatHistory) ? data.chatHistory : [];
+    ui.lastLiveTurn = data.lastLiveTurn || null;
+    ui.awaitingNextMonth = Boolean(data.awaitingNextMonth);
+    ui.currentEvent = EVENTS.find(e => e.id === data.currentEventId) || null;
+
+    refreshResumeBanner();
+    if (autoEnter && data.activeView === 'play') {
+      ui.activeView = 'play';
+      $('#viewSetup').hidden = true;
+      $('#viewPrompt').hidden = true;
+      $('#viewPlay').hidden = false;
+      $('#backToSetupBtn').hidden = false;
+      renderHud();
+      renderPageView(true);
+      if (ui.sim.finished && ui.sim.ending) {
+        renderEndingCard(ui.sim.ending, isLiveApiActive());
+      } else {
+        $('#endingReceipt').hidden = true;
+        renderOfflineActionButtons();
+      }
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 initSetupForm();
 wireEvents();
+$('#resumeGameBtn').addEventListener('click', () => {
+  if (!ui.sim) restoreSessionOnLoad(false);
+  if (!ui.sim) return;
+  showView('play');
+  renderHud();
+  renderPageView(true);
+  if (ui.sim.finished && ui.sim.ending) {
+    renderEndingCard(ui.sim.ending, isLiveApiActive());
+  } else {
+    $('#endingReceipt').hidden = true;
+    renderOfflineActionButtons();
+  }
+});
+$('#clearSaveBtn').addEventListener('click', () => clearSavedSession());
 updateEngineBadge();
+restoreSessionOnLoad(true);
+refreshResumeBanner();

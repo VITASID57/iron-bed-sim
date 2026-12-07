@@ -547,31 +547,35 @@ function extractChoicesFromReply(rawText) {
   const lines = (rawText || '').split('\n');
   const choices = [];
   let firstChoiceIdx = -1;
-  let lastChoiceIdx = -1;
   const choiceRe = /^\s*(?:[-*•]\s*)?(?:\*\*)?([A-D])(?:\*\*)?\s*[.。、:：)）]\s*(.+)$/;
+  const trailingHintRe = /(?:你可以(?:选择|直接|自由)|或者(?:直接|自行|自己)?(?:输入|回复|接话|告诉)|也可以(?:直接|自由)|请(?:做出|输入|选择)|自由(?:输入|接话|发挥|回复)|回复\s*A\s*[\/、,，]?\s*B)/;
+  const inlineTailRe = /\s*[（(【\[]?\s*(?:或者|或|也可以)?(?:直接|自行|自由)?(?:输入|回复|接话|发挥)[^）)】\]]*[）)】\]]?\s*$/;
   const expected = ['A', 'B', 'C', 'D'];
 
-  // Scan from the last ~18 lines so we only extract the trailing decision block
   const scanStart = Math.max(0, lines.length - 18);
+  let sawBlankAfterChoice = false;
   for (let i = scanStart; i < lines.length; i++) {
     const line = lines[i].trim();
-    if (!line) continue;
+    if (!line) {
+      if (choices.length > 0) sawBlankAfterChoice = true;
+      continue;
+    }
     const m = line.match(choiceRe);
     if (m && m[1] === expected[choices.length]) {
       if (firstChoiceIdx < 0) firstChoiceIdx = i;
-      lastChoiceIdx = i;
-      const cleanLabel = m[2].replace(/^\*\*(.+?)\*\*/, '$1').trim();
+      sawBlankAfterChoice = false;
+      const cleanLabel = m[2]
+        .replace(/^\*\*(.+?)\*\*/, '$1')
+        .replace(inlineTailRe, '')
+        .trim();
       choices.push({ key: m[1], label: cleanLabel });
     } else if (choices.length > 0) {
-      // Allow a short trailing prompt hint line like "或者直接输入..." without breaking
-      if (/^(?:或者|也可以|（|\(|【|直接输入|自由)/.test(line)) {
-        lastChoiceIdx = i;
+      // Never swallow trailing prompt-hint lines or anything after a blank line into choice C!
+      if (sawBlankAfterChoice || trailingHintRe.test(line) || /^(?:或者|也可以|（|\(|【|---|\*\*\*|>)/.test(line)) {
         break;
       }
-      // If multi-line continuation of the last choice
-      if (line.length < 120 && !/^#/.test(line)) {
-        choices[choices.length - 1].label += ' ' + line;
-        lastChoiceIdx = i;
+      if (line.length < 100 && !/^#/.test(line)) {
+        choices[choices.length - 1].label += ' ' + line.replace(inlineTailRe, '').trim();
       }
     }
   }
@@ -580,7 +584,6 @@ function extractChoicesFromReply(rawText) {
     return { body: rawText, choices: [] };
   }
 
-  // Also strip optional section header right above A. (e.g. 【请做出你的回应，或自由接话】 / **本轮抉择**)
   let cutIdx = firstChoiceIdx;
   for (let k = firstChoiceIdx - 1; k >= Math.max(0, firstChoiceIdx - 3); k--) {
     const t = lines[k].trim();

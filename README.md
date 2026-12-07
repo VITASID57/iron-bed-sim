@@ -27,3 +27,18 @@
 ```
 
 可用 MCP 工具（7 个）：`rental_list_options` / `rental_new_game` / `rental_get_state` / `rental_advance_turn` / `rental_night_scene` / `rental_log_memory` / `rental_check_ending`。
+
+### 远程 Streamable HTTP MCP（接入 ChatGPT 网页端 / 手机端）
+
+仓库同时提供零依赖的远程 HTTP MCP 入口 `mcp-http-server.js`，可部署到你自己的云服务器并套一层 HTTPS 域名反代，供 **ChatGPT（网页端 Developer Mode 配置，手机 App 自动同步）** 或其他支持 Remote MCP 的客户端直连：
+
+```bash
+# 示例：启动远程 HTTP MCP（建议带 MCP_SECRET 防止路人调用）
+PORT=3891 HOST=127.0.0.1 MCP_SECRET=替换成你的随机口令 node mcp-http-server.js
+```
+
+配置 Nginx / Caddy 将 `https://你的域名/iron-bed-mcp` 反代到 `http://127.0.0.1:3891/mcp` 后，在 ChatGPT 网页端 **Settings → Apps & Connectors → Developer Mode → Create** 中填入：
+- **MCP Server URL**：`https://你的域名/iron-bed-mcp/你的随机口令`
+- **Authentication**：选择 `No authentication`
+
+保存后在网页端和手机端 ChatGPT 聊天里开启该连接器，直接对小机子说“用 iron-bed-sim 开一局出租屋文学模拟器”即可实时联动。
